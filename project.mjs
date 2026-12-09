@@ -74,7 +74,7 @@ export function view(state) {
   const status = chosen ? (chosen.invoice ? due ? `${money(due)} due` : 'Paid in full' : chosen.state) : 'Draft quote';
   return `<div class="files"><nav aria-label="Quote files"><h2>Fabrication files</h2>${button('open-draft','New draft','','new-draft')}
     <ul>${state.quotes.map(q=>`<li class="${q.id===chosen?.id?'selected':''}">${button('open-quote',q.invoice||q.id,q.id)}<span>${cell(q.client)}</span></li>`).join('')}</ul>
-    </nav><article class="document"><header class="doc-header"><div><h1>${chosen?.invoice?'Invoice':'Quote'}</h1><p>Independent fabrication workshop</p></div>
+    </nav><article class="document"><header class="doc-header"><div><h1 tabindex="-1">${chosen?.invoice?'Invoice':'Quote'}</h1><p>Independent fabrication workshop</p></div>
       <div class="reference"><strong>${cell(ref)}</strong><span>${cell(status)}</span></div></header>
       ${chosen?`<div class="customer"><small>Prepared for</small><strong>${cell(chosen.client)}</strong></div>`:''}
       ${table(['Description','Qty','Unit price','Line amount',...(chosen?[]:['Edit'])],lines.map((line,index)=>[

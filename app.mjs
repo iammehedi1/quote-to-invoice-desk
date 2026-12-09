@@ -51,7 +51,9 @@ function perform(action, values, source) {
     draw();
     const target = [...main.querySelectorAll('[data-action]')].find(element =>
       element.tagName === source.tagName && element.dataset.action === action && element.dataset.id === source.dataset.id);
-    if (target) (target.matches('form') ? target.querySelector('button') : target).focus({ preventScroll: true });
+    if (action === 'open-draft' || action === 'line') (main.querySelector('input[name=description]') ?? feedback).focus();
+    else if (action === 'open-quote' || action === 'issue' || action === 'invoice') (main.querySelector('.doc-header h1') ?? feedback).focus();
+    else if (target) (target.matches('form') ? target.querySelector('button') : target).focus({ preventScroll: true });
     else feedback.focus({ preventScroll: true });
     announce(message);
   } catch (error) {
