@@ -11,6 +11,16 @@ export const paid = quote => quote.payments.reduce((sum, value) => sum + value, 
 export const balance = quote => quote.total - paid(quote);
 
 export function apply(state, action, input) {
+  if (action === 'open-draft') {
+    state.activeQuote = '';
+    return 'Draft quote opened.';
+  }
+  if (action === 'open-quote') {
+    const quote = get(state.quotes, input.id, 'quote');
+    state.activeQuote = quote.id;
+    return `Opened ${quote.invoice || quote.id}.`;
+  }
+
   if (action === 'line') {
     const description = requiredText(input.description, 'Line description', 90);
     const qty = whole(input.qty, 'Quantity', 1, 10000);
@@ -33,6 +43,7 @@ export function apply(state, action, input) {
     state.quotes.unshift({ id, client, discount, total, lines: structuredClone(state.draft),
       state: 'Issued', invoice: '', payments: [] });
     state.draft = [];
+    state.activeQuote = id;
     return `${id} issued to ${client}.`;
   }
 
@@ -56,31 +67,34 @@ export function apply(state, action, input) {
 }
 
 export function view(state) {
-  const invoices = state.quotes.filter(quote => quote.invoice);
-  return {
-    facts: [['Quotes issued', state.quotes.length], ['Open invoices', invoices.filter(q => balance(q)).length],
-      ['Outstanding', money(invoices.reduce((sum, q) => sum + balance(q), 0))]],
-    panels: [
-      { title: 'Itemized draft', hint: 'Add each material, fabrication task or delivery line separately.',
-        content: table(['Description', 'Qty', 'Unit', 'Amount', ''], state.draft.map((line, index) => [
-          cell(line.description), line.qty, money(line.price), money(line.qty * line.price), button('remove', 'Remove', index + 1),
-        ]), 'Add a line to start.') + form('line', [
-          field('description', 'Line description'), field('qty', 'Quantity', { type: 'number', value: 1, min: 1 }),
-          field('price', 'Unit price (USD)', { type: 'number', min: 0.01, step: 0.01 }),
-        ], 'Add line') },
-      { title: 'Issue quote', hint: 'The quote locks the item prices and discount.',
-        content: summary([['Draft subtotal', money(subtotal(state.draft))]]) + form('issue', [
-          field('client', 'Client name', { value: 'Juniper Workshop' }),
-          field('discount', 'Discount (USD)', { type: 'number', value: '0.00', min: 0, step: 0.01 }),
-        ], 'Issue quote') },
-      { title: 'Quotes and invoices', wide: true, content: table(['Reference', 'Client', 'Total', 'Paid', 'Status', 'Next action'], state.quotes.map(q => [
-        cell(q.invoice || q.id), cell(q.client), money(q.total), money(paid(q)),
-        badge(q.invoice ? (balance(q) ? `${money(balance(q))} due` : 'Paid in full') : q.state),
-        q.state === 'Issued' ? button('accept', 'Record acceptance', q.id) : q.state === 'Accepted' ? button('invoice', 'Create invoice', q.id)
-          : `${balance(q) ? form('pay', [field('amount', 'Payment amount', {type:'number',min:.01,step:.01})], 'Record payment', q.id) : ''}${button('export', 'Invoice CSV', q.id)}`,
-      ])) },
-    ],
-  };
+  const chosen = state.activeQuote ? state.quotes.find(quote=>quote.id===state.activeQuote) : null;
+  const lines = chosen?.lines ?? state.draft;
+  const ref = chosen ? chosen.invoice || chosen.id : 'Draft';
+  const due = chosen?.invoice ? balance(chosen) : null;
+  const status = chosen ? (chosen.invoice ? due ? `${money(due)} due` : 'Paid in full' : chosen.state) : 'Draft quote';
+  return `<div class="files"><nav aria-label="Quote files"><h2>Fabrication files</h2>${button('open-draft','New draft','','new-draft')}
+    <ul>${state.quotes.map(q=>`<li class="${q.id===chosen?.id?'selected':''}">${button('open-quote',q.invoice||q.id,q.id)}<span>${cell(q.client)}</span></li>`).join('')}</ul>
+    </nav><article class="document"><header class="doc-header"><div><h1>${chosen?.invoice?'Invoice':'Quote'}</h1><p>Independent fabrication workshop</p></div>
+      <div class="reference"><strong>${cell(ref)}</strong><span>${cell(status)}</span></div></header>
+      ${chosen?`<div class="customer"><small>Prepared for</small><strong>${cell(chosen.client)}</strong></div>`:''}
+      ${table(['Description','Qty','Unit price','Line amount',...(chosen?[]:['Edit'])],lines.map((line,index)=>[
+        cell(line.description),line.qty,money(line.price),money(line.qty*line.price),...(chosen?[]:[button('remove','Remove',index+1)]),
+      ]),'Add a line to start this quote.')}
+      ${!chosen?form('line',[field('description','Line description'),field('qty','Quantity',{type:'number',min:1,value:1}),
+        field('price','Unit price (USD)',{type:'number',min:.01,step:.01})],'Add line'):''}
+      <div class="document-total">${summary(chosen?[
+        ['Subtotal',money(subtotal(lines))],['Discount',money(chosen.discount)], [chosen.invoice?'Invoice total':'Quote total',money(chosen.total)],
+        ...(chosen.invoice?[['Paid',money(paid(chosen))],['Balance',money(due)]]:[]),
+      ]:[['Draft subtotal',money(subtotal(lines))]])}</div>
+      ${!chosen?`<section class="doc-signature"><h2>Issue quote</h2>${form('issue',[field('client','Client name',{value:'Juniper Workshop'}),
+        field('discount','Discount (USD)',{type:'number',value:'0.00',min:0,step:.01})],'Issue quote')}</section>`
+        :chosen.state==='Issued'?`<section class="doc-signature"><h2>Acceptance</h2><p>Record that the client accepted this exact quote.</p>${button('accept','Record acceptance',chosen.id,'primary')}</section>`
+        :chosen.state==='Accepted'?`<section class="doc-signature"><h2>Accepted quote</h2>${button('invoice','Create invoice',chosen.id,'primary')}</section>`
+        :`<section class="doc-signature"><h2>Payment ledger</h2>
+          ${table(['Entry','Amount'],chosen.payments.map((amount,i)=>[`Payment ${i+1}`,money(amount)]),'No payments recorded.')}
+          ${due?form('pay',[field('amount','Payment amount',{type:'number',min:.01,step:.01})],'Record payment',chosen.id):''}
+          <div class="toolbar">${button('export','Invoice CSV',chosen.id)}${button('print','Print invoice')}</div></section>`}
+    </article></div>`;
 }
 
 export function exportRows(state, input) {

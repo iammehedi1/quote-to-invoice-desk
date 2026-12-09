@@ -22,19 +22,15 @@ function announce(message, tone = 'notice') {
 }
 
 function draw() {
-  const view = project.view(state);
-  document.querySelector('#facts').innerHTML = (view.facts ?? []).map(([label, value]) =>
-    `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('');
-  main.innerHTML = view.panels.map((panel, index) =>
-    `<section class="panel ${panel.wide ? 'wide' : ''}" aria-labelledby="panel-${index}">
-       <header><h2 id="panel-${index}">${escape(panel.title)}</h2>
-       ${panel.hint ? `<p>${escape(panel.hint)}</p>` : ''}</header>
-       ${panel.content}
-     </section>`).join('');
+  main.innerHTML = project.view(state);
 }
 
 function perform(action, values, source) {
   try {
+    if (action === 'print') {
+      window.print();
+      return;
+    }
     if (action === 'export') {
       const output = project.exportRows(state, values);
       const url = URL.createObjectURL(new Blob([csv(output.rows)], { type: 'text/csv;charset=utf-8' }));
