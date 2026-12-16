@@ -10,6 +10,20 @@ export const subtotal = lines => lines.reduce((sum, line) => sum + line.price * 
 export const paid = quote => quote.payments.reduce((sum, value) => sum + value, 0);
 export const balance = quote => quote.total - paid(quote);
 
+// Tax rate is held in thousandths of a percent (8.875% -> 8875) so it stays an integer.
+export function taxRate(value) {
+  const text = String(value ?? '').trim();
+  requireThat(/^\d{1,2}(\.\d{1,3})?$/.test(text), 'Enter the sales tax rate as a percentage with up to three decimals.');
+  const [whole, fraction = ''] = text.split('.');
+  const rate = Number(whole) * 1000 + Number(fraction.padEnd(3, '0'));
+  requireThat(rate <= 25000, 'Sales tax cannot exceed 25%.');
+  return rate;
+}
+
+// Tax is charged on the discounted subtotal and rounded half-up once, on the document total.
+export const tax = (taxable, rate) => Math.round(taxable * rate / 100000);
+export const formatRate = rate => `${(rate / 1000).toFixed(3).replace(/\.?0+$/, '')}%`;
+
 export function apply(state, action, input) {
   if (action === 'open-draft') {
     state.activeQuote = '';
@@ -37,10 +51,13 @@ export function apply(state, action, input) {
     requireThat(state.draft.length > 0, 'Add at least one line to issue a quote.');
     const client = requiredText(input.client, 'Client name', 80);
     const discount = cents(input.discount, 'Discount', 0);
-    const total = subtotal(state.draft) - discount;
-    requireThat(total > 0, 'The discount must leave a positive quote total.');
+    const rate = taxRate(input.tax ?? '0');
+    const taxable = subtotal(state.draft) - discount;
+    requireThat(taxable > 0, 'The discount must leave a positive quote total.');
+    const taxAmount = tax(taxable, rate);
+    const total = taxable + taxAmount;
     const id = serial('QT', state.next++);
-    state.quotes.unshift({ id, client, discount, total, lines: structuredClone(state.draft),
+    state.quotes.unshift({ id, client, discount, rate, tax: taxAmount, total, lines: structuredClone(state.draft),
       state: 'Issued', invoice: '', payments: [] });
     state.draft = [];
     state.activeQuote = id;
@@ -83,11 +100,13 @@ export function view(state) {
       ${!chosen?form('line',[field('description','Line description'),field('qty','Quantity',{type:'number',min:1,value:1}),
         field('price','Unit price (USD)',{type:'number',min:.01,step:.01})],'Add line'):''}
       <div class="document-total">${summary(chosen?[
-        ['Subtotal',money(subtotal(lines))],['Discount',money(chosen.discount)], [chosen.invoice?'Invoice total':'Quote total',money(chosen.total)],
+        ['Subtotal',money(subtotal(lines))],['Discount',money(-chosen.discount)],
+        ...(chosen.rate?[[`Sales tax ${formatRate(chosen.rate)}`,money(chosen.tax)]]:[]), [chosen.invoice?'Invoice total':'Quote total',money(chosen.total)],
         ...(chosen.invoice?[['Paid',money(paid(chosen))],['Balance',money(due)]]:[]),
       ]:[['Draft subtotal',money(subtotal(lines))]])}</div>
       ${!chosen?`<section class="doc-signature"><h2>Issue quote</h2>${form('issue',[field('client','Client name',{value:'Juniper Workshop'}),
-        field('discount','Discount (USD)',{type:'number',value:'0.00',min:0,step:.01})],'Issue quote')}</section>`
+        field('discount','Discount (USD)',{type:'number',value:'0.00',min:0,step:.01}),
+        field('tax','Sales tax (%)',{type:'number',value:'8.25',min:0,max:25,step:.001,hint:'Charged on the subtotal after discount'})],'Issue quote')}</section>`
         :chosen.state==='Issued'?`<section class="doc-signature"><h2>Acceptance</h2><p>Record that the client accepted this exact quote.</p>${button('accept','Record acceptance',chosen.id,'primary')}</section>`
         :chosen.state==='Accepted'?`<section class="doc-signature"><h2>Accepted quote</h2>${button('invoice','Create invoice',chosen.id,'primary')}</section>`
         :`<section class="doc-signature"><h2>Payment ledger</h2>
@@ -105,7 +124,7 @@ export function exportRows(state, input) {
     ['Invoice', quote.invoice, 'Client', quote.client],
     ['Description', 'Qty', 'Unit price (USD)', 'Line amount (USD)'],
     ...quote.lines.map(line => [line.description, line.qty, dollars(line.price), dollars(line.qty * line.price)]),
-    ['Discount', dollars(quote.discount)], ['Invoice total', dollars(quote.total)],
+    ['Discount', dollars(quote.discount)], ['Sales tax rate', formatRate(quote.rate ?? 0)], ['Sales tax', dollars(quote.tax ?? 0)], ['Invoice total', dollars(quote.total)],
     ['Paid', dollars(paid(quote))], ['Balance', dollars(balance(quote))],
   ] };
 }
