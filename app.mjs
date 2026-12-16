@@ -4,13 +4,45 @@ import * as project from './project.mjs';
 const main = document.querySelector('#workspace');
 const feedback = document.querySelector('#feedback');
 const storageKey = 'demo:' + project.slug + ':v1';
+
+function isLine(line) {
+  return line && typeof line === 'object'
+    && typeof line.description === 'string'
+    && Number.isSafeInteger(line.qty) && line.qty >= 1
+    && Number.isSafeInteger(line.price) && line.price >= 1;
+}
+
+function isCount(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function isSavedState(data) {
+  return data && typeof data === 'object'
+    && Array.isArray(data.draft) && data.draft.every(isLine)
+    && Array.isArray(data.quotes)
+    && Number.isSafeInteger(data.next) && data.next >= 1
+    && (data.activeQuote === undefined || typeof data.activeQuote === 'string')
+    && data.quotes.every(quote => quote && typeof quote === 'object'
+      && typeof quote.id === 'string' && typeof quote.client === 'string'
+      && isCount(quote.discount) && isCount(quote.total)
+      && (quote.rate === undefined || (isCount(quote.rate) && quote.rate <= 25000))
+      && (quote.tax === undefined || isCount(quote.tax))
+      && typeof quote.state === 'string' && typeof quote.invoice === 'string'
+      && Array.isArray(quote.lines) && quote.lines.every(isLine)
+      && Array.isArray(quote.payments) && quote.payments.every(isCount));
+}
+
 let state = readState();
 
 function readState() {
+  let saved;
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (saved && saved.version === 1) return saved.data;
+    saved = JSON.parse(localStorage.getItem(storageKey));
   } catch {
+    saved = undefined;
+  }
+  if (saved && saved.version === 1 && isSavedState(saved.data)) return saved.data;
+  if (saved === undefined || (saved && saved.version === 1)) {
     announce('Saved demo data could not be read. The example data has been loaded.', 'error');
   }
   return project.seed();

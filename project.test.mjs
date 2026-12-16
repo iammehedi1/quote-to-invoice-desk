@@ -137,3 +137,28 @@ test('validation reports every invalid field separately', () => {
   apply(state, 'line', { description: 'Steel bracket', qty: 1, price: '1.00' });
   assert.deepEqual(validate(state, 'issue', { client: 'Juniper Workshop', discount: '2.00', tax: '8.875' }), [{ field: 'discount', message: 'The discount must leave a positive quote total.' }]);
 });
+
+test('empty draft issue validation does not report a discount error', () => {
+  assert.deepEqual(validate(seed(), 'issue', { client: 'Juniper Workshop', discount: '0.00', tax: '8.25' }),
+    [{ message: 'Add at least one line to issue a quote.' }]);
+});
+
+test('tax rounds large taxable totals exactly', () => {
+  const state = seed();
+  apply(state, 'line', { description: 'Large fabrication run', qty: 9000, price: '9999999.99' });
+  apply(state, 'line', { description: 'Balance line', qty: 1, price: '90.02' });
+  apply(state, 'issue', { client: 'Juniper Workshop', discount: '0', tax: '24.999' });
+  const quote = state.quotes[0];
+  assert.equal(quote.total - quote.tax, 9000000000002);
+  assert.equal(quote.tax, 2249910000000);
+  assert.equal(quote.total, 11249910000002);
+});
+
+test('view escapes a stored line quantity that is not numeric', () => {
+  const state = seed();
+  apply(state, 'line', { description: 'Plate', qty: 1, price: '1.00' });
+  state.draft[0].qty = '<img src=x onerror=alert(1)>';
+  const html = view(state);
+  assert.ok(!html.includes('<img src=x'));
+  assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+});

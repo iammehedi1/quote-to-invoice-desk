@@ -3,7 +3,7 @@ export function escape(value) {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
-export const money = cents => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+export const money = cents => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format((cents === 0 ? 0 : cents) / 100);
 export const cell = escape;
 
 export function requireThat(condition, message) {
@@ -11,8 +11,9 @@ export function requireThat(condition, message) {
 }
 
 export function whole(value, label, min = 1, max = 99999) {
-  const parsed = Number(value);
-  requireThat(String(value ?? '').trim() && Number.isSafeInteger(parsed) && parsed >= min && parsed <= max,
+  const text = String(value ?? '').trim();
+  const parsed = Number(text);
+  requireThat(/^\d+$/.test(text) && Number.isSafeInteger(parsed) && parsed >= min && parsed <= max,
     `${label} must be a whole number from ${min} to ${max}.`);
   return parsed;
 }

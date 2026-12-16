@@ -17,7 +17,7 @@ Small shops lose money between the quote and the payment: an invoice that does n
 ```sh
 git clone https://github.com/iammehedi1/quote-to-invoice-desk.git
 cd quote-to-invoice-desk
-npm test          # 18 tests, no dependencies to install
+npm test          # 24 tests, no dependencies to install
 npm start         # serves on http://127.0.0.1:11702
 ```
 
@@ -78,7 +78,7 @@ stateDiagram-v2
 
 | Check | Where | Version |
 |---|---|---|
-| `npm run coverage` (node:test, 18 tests incl. shared `ui.mjs` parser/CSV tests and error-display tests) | local and CI | Node 22 (CI), Node 24 (local) |
+| `npm run coverage` (node:test, 24 tests incl. shared `ui.mjs` parser/CSV tests and error-display tests) | local and CI | Node 22 (CI), Node 24 (local) |
 | `npm run sample` + `git diff --exit-code docs/` | CI | Node 22 |
 | Browser: 1440x900 and 390x844, tab order, focus ring, 44px targets, contrast, quote-to-payment flow | local and published Pages URL | Playwright Chromium |
 | `impeccable detect` design lint | local and published Pages URL | |

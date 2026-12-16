@@ -1,5 +1,15 @@
 # Release notes
 
+## Unreleased
+
+- Audit fixes across `project.mjs`, `ui.mjs` and `app.mjs` with regression tests; test count 18 to 24.
+- Checks run locally (macOS, Node 24.24.0):
+  - `npm test`: 24 tests pass.
+  - `npm run coverage`: 24 tests pass; line coverage `project.mjs` 90.83%, `ui.mjs` 95.06%.
+  - `npm run sample && git diff --exit-code docs/sample-session.txt docs/sample-invoice.csv`: output matches the committed files.
+  - `node --check` on all root modules, `scripts/sample.mjs` and the test files: no errors.
+- Not verified locally: GitHub Actions CI, browser/Playwright checks, `impeccable detect`, and the published Pages URL.
+
 ## v1.1.0 - 2026-12-16
 
 - Tested commit: `93c1c68`. The commit that adds this file only changes docs and the Pages artifact name; CI runs on it as well.

@@ -1,8 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Validation no longer reports a discount error when the draft has no lines.
+- Quantities accept only decimal integer text; hex, binary, scientific notation, decimals and a leading plus are rejected.
+- Sales tax is rounded with exact integer arithmetic, fixing one-cent errors on large taxable totals.
+- Zero discounts display `$0.00` instead of `-$0.00`.
+- Line quantities are escaped in generated HTML, and saved `localStorage` state is validated before restoring; corrupt saved data falls back to the seeded demo data with an error message.
+- Tests: 24 tests total, with a regression test for each fix.
+
 ## 1.1.1 - 2026-12-16
 
-- Validation reports every invalid field through `validate` in `project.mjs`, and `apply` uses the same checks. Every invalid field gets `aria-invalid="true"` and馥 an `aria-describedby` pointing at its own message; valid fields lose stale attributes. The error summary is placed inside the form or action container and receives focus.
+- Validation reports every invalid field through `validate` in `project.mjs`, and `apply` uses the same checks. Every invalid field gets `aria-invalid="true"` and an `aria-describedby` pointing at its own message; valid fields lose stale attributes. The error summary is placed inside the form or action container and receives focus.
 - Tests: added per-field validation tests and an `app.test.mjs` DOM-stub test (18 tests total). Local `npm run coverage` and `npm run sample` pass; CI, browser and published URL checks are not run yet.
 
 ## 1.1.0 - 2026-12-16

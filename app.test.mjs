@@ -87,6 +87,7 @@ globalThis.localStorage = {
   setItem: (key, value) => store.set(key, value),
   removeItem: key => store.delete(key),
 };
+store.set('demo:quote-to-invoice-desk:v1', JSON.stringify({ version: 1, data: { draft: 'broken', quotes: null, next: 0 } }));
 globalThis.FormData = class {
   constructor(form) { this.form = form; }
   *[Symbol.iterator]() {
@@ -119,6 +120,12 @@ function findById(root, id) {
 function submit(form) {
   for (const handler of main.listeners.submit) handler({ target: form, preventDefault() {} });
 }
+
+test('corrupt saved demo data falls back to the seeded state', () => {
+  assert.equal(feedback.dataset.tone, 'error');
+  assert.match(feedback.textContent, /could not be read/);
+  assert.match(main.innerHTML, /Draft quote/);
+});
 
 test('invalid quote line fields are marked individually and valid fields clear', () => {
   const form = new FakeElement('form');

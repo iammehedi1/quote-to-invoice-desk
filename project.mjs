@@ -21,7 +21,7 @@ export function taxRate(value) {
 }
 
 // Tax is charged on the discounted subtotal and rounded half-up once, on the document total.
-export const tax = (taxable, rate) => Math.round(taxable * rate / 100000);
+export const tax = (taxable, rate) => Number((BigInt(taxable) * BigInt(rate) + 50000n) / 100000n);
 export const formatRate = rate => `${(rate / 1000).toFixed(3).replace(/\.?0+$/, '')}%`;
 
 export function validate(state, action, input) {
@@ -84,7 +84,7 @@ export function validate(state, action, input) {
     } catch (error) {
       errors.push({ field: 'tax', message: error.message });
     }
-    if (discount !== null && rate !== null && subtotal(state.draft) - discount <= 0) {
+    if (state.draft.length && discount !== null && rate !== null && subtotal(state.draft) - discount <= 0) {
       errors.push({ field: 'discount', message: 'The discount must leave a positive quote total.' });
     }
     return errors;
@@ -183,7 +183,7 @@ export function view(state) {
       <div class="reference"><strong>${cell(ref)}</strong><span>${cell(status)}</span></div></header>
       ${chosen?`<div class="customer"><small>Prepared for</small><strong>${cell(chosen.client)}</strong></div>`:''}
       ${table(['Description','Qty','Unit price','Line amount',...(chosen?[]:['Edit'])],lines.map((line,index)=>[
-        cell(line.description),line.qty,money(line.price),money(line.qty*line.price),...(chosen?[]:[button('remove','Remove',index+1)]),
+        cell(line.description),cell(line.qty),money(line.price),money(line.qty*line.price),...(chosen?[]:[button('remove','Remove',index+1)]),
       ]),'Add a line to start this quote.')}
       ${!chosen?form('line',[field('description','Line description'),field('qty','Quantity',{type:'number',min:1,value:1}),
         field('price','Unit price (USD)',{type:'number',min:.01,step:.01})],'Add line'):''}

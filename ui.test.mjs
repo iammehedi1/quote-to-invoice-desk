@@ -30,6 +30,13 @@ test('whole accepts only safe integers inside the range', () => {
   assert.equal(whole('0', 'Qty', 0), 0);
 });
 
+test('whole rejects non-decimal integer syntax', () => {
+  for (const bad of ['1e2', '0x10', '0b10', '3.0', '+3']) {
+    assert.throws(() => whole(bad, 'Qty'), /whole number/, bad);
+  }
+  assert.equal(whole(' 007 ', 'Qty'), 7);
+});
+
 test('requiredText trims and enforces length', () => {
   assert.equal(requiredText('  Ana  ', 'Name'), 'Ana');
   assert.throws(() => requiredText('   ', 'Name'), /Enter name/);
@@ -54,4 +61,8 @@ test('money and serial format consistently', () => {
   assert.equal(money(-5), '-$0.05');
   assert.equal(serial('WH', 7), 'WH-007');
   assert.equal(serial('WH', 1234), 'WH-1234');
+});
+
+test('money formats negative zero as zero', () => {
+  assert.equal(money(-0), '$0.00');
 });
