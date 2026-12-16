@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## v1.1.1 - 2026-12-17
 
 - Audit fixes across `project.mjs`, `ui.mjs` and `app.mjs` with regression tests; test count 18 to 24.
 - Checks run locally (macOS, Node 24.24.0):
