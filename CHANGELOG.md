@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 - 2026-12-16
+
+- Validation reports every invalid field through `validate` in `project.mjs`, and `apply` uses the same checks. Every invalid field gets `aria-invalid="true"` and馥 an `aria-describedby` pointing at its own message; valid fields lose stale attributes. The error summary is placed inside the form or action container and receives focus.
+- Tests: added per-field validation tests and an `app.test.mjs` DOM-stub test (18 tests total). Local `npm run coverage` and `npm run sample` pass; CI, browser and published URL checks are not run yet.
+
 ## 1.1.0 - 2026-12-16
 
 - Sales tax: rate field (0-25%, up to 3 decimals) charged on the discounted subtotal and rounded once; shown on the quote/invoice and exported in the CSV.

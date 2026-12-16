@@ -24,7 +24,101 @@ export function taxRate(value) {
 export const tax = (taxable, rate) => Math.round(taxable * rate / 100000);
 export const formatRate = rate => `${(rate / 1000).toFixed(3).replace(/\.?0+$/, '')}%`;
 
+export function validate(state, action, input) {
+  const errors = [];
+
+  if (action === 'open-draft') return errors;
+  if (action === 'open-quote') {
+    try {
+      get(state.quotes, input.id, 'quote');
+    } catch (error) {
+      errors.push({ message: error.message });
+    }
+    return errors;
+  }
+
+  if (action === 'line') {
+    try {
+      requiredText(input.description, 'Line description', 90);
+    } catch (error) {
+      errors.push({ field: 'description', message: error.message });
+    }
+    try {
+      whole(input.qty, 'Quantity', 1, 10000);
+    } catch (error) {
+      errors.push({ field: 'qty', message: error.message });
+    }
+    try {
+      cents(input.price, 'Unit price');
+    } catch (error) {
+      errors.push({ field: 'price', message: error.message });
+    }
+    return errors;
+  }
+
+  if (action === 'remove') {
+    try {
+      whole(input.id, 'Line number', 1, state.draft.length);
+    } catch (error) {
+      errors.push({ message: error.message });
+    }
+    return errors;
+  }
+
+  if (action === 'issue') {
+    if (state.draft.length === 0) errors.push({ message: 'Add at least one line to issue a quote.' });
+    try {
+      requiredText(input.client, 'Client name', 80);
+    } catch (error) {
+      errors.push({ field: 'client', message: error.message });
+    }
+    let discount = null;
+    try {
+      discount = cents(input.discount, 'Discount', 0);
+    } catch (error) {
+      errors.push({ field: 'discount', message: error.message });
+    }
+    let rate = null;
+    try {
+      rate = taxRate(input.tax ?? '0');
+    } catch (error) {
+      errors.push({ field: 'tax', message: error.message });
+    }
+    if (discount !== null && rate !== null && subtotal(state.draft) - discount <= 0) {
+      errors.push({ field: 'discount', message: 'The discount must leave a positive quote total.' });
+    }
+    return errors;
+  }
+
+  let quote;
+  try {
+    quote = get(state.quotes, input.id, 'quote');
+  } catch (error) {
+    return [{ message: error.message }];
+  }
+  if (action === 'accept') {
+    if (quote.state !== 'Issued') errors.push({ message: 'Only an issued quote can be accepted.' });
+    return errors;
+  }
+  if (action === 'invoice') {
+    if (!(quote.state === 'Accepted' && !quote.invoice)) errors.push({ message: 'An accepted quote can be invoiced once.' });
+    return errors;
+  }
+  if (!(action === 'pay' && quote.invoice)) return [{ message: 'Create an invoice before recording payments.' }];
+  let value = null;
+  try {
+    value = cents(input.amount, 'Payment amount');
+  } catch (error) {
+    return [{ field: 'amount', message: error.message }];
+  }
+  if (value > balance(quote)) errors.push({ field: 'amount', message: 'Payment exceeds the outstanding balance.' });
+  return errors;
+}
+
 export function apply(state, action, input) {
+  const [problem] = validate(state, action, input);
+  requireThat(!problem, problem?.message);
+
   if (action === 'open-draft') {
     state.activeQuote = '';
     return 'Draft quote opened.';
@@ -48,12 +142,10 @@ export function apply(state, action, input) {
     return 'Line removed.';
   }
   if (action === 'issue') {
-    requireThat(state.draft.length > 0, 'Add at least one line to issue a quote.');
     const client = requiredText(input.client, 'Client name', 80);
     const discount = cents(input.discount, 'Discount', 0);
     const rate = taxRate(input.tax ?? '0');
     const taxable = subtotal(state.draft) - discount;
-    requireThat(taxable > 0, 'The discount must leave a positive quote total.');
     const taxAmount = tax(taxable, rate);
     const total = taxable + taxAmount;
     const id = serial('QT', state.next++);
@@ -66,19 +158,15 @@ export function apply(state, action, input) {
 
   const quote = get(state.quotes, input.id, 'quote');
   if (action === 'accept') {
-    requireThat(quote.state === 'Issued', 'Only an issued quote can be accepted.');
     quote.state = 'Accepted';
     return `${quote.id} accepted.`;
   }
   if (action === 'invoice') {
-    requireThat(quote.state === 'Accepted' && !quote.invoice, 'An accepted quote can be invoiced once.');
     quote.invoice = quote.id.replace('QT', 'INV');
     quote.state = 'Invoiced';
     return `${quote.invoice} created.`;
   }
-  requireThat(action === 'pay' && quote.invoice, 'Create an invoice before recording payments.');
   const value = cents(input.amount, 'Payment amount');
-  requireThat(value <= balance(quote), 'Payment exceeds the outstanding balance.');
   quote.payments.push(value);
   return `Payment recorded. Amount due ${money(balance(quote))}.`;
 }

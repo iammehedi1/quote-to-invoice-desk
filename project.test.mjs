@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apply, balance, exportRows, formatRate, paid, seed, subtotal, tax, taxRate, view } from './project.mjs';
+import { apply, balance, exportRows, formatRate, paid, seed, subtotal, tax, taxRate, validate, view } from './project.mjs';
 import { prng } from './prng.mjs';
 
 function issued(extra = {}) {
@@ -125,4 +125,15 @@ test('property: random line sets and payments keep total = lines - discount + ta
       assert.ok(balance(quote) >= 0 && paid(quote) <= quote.total);
     }
   }
+});
+
+test('validation reports every invalid field separately', () => {
+  const state = seed();
+  const lineErrors = validate(state, 'line', { description: '', qty: '0', price: '' });
+  assert.deepEqual(lineErrors.map(item => item.field), ['description', 'qty', 'price']);
+  assert.deepEqual(validate(state, 'line', { description: 'Steel bracket', qty: 12, price: '18.40' }), []);
+  const issueErrors = validate(state, 'issue', { client: '', discount: '0.00', tax: '' });
+  assert.deepEqual(issueErrors.map(item => item.field), [undefined, 'client', 'tax']);
+  apply(state, 'line', { description: 'Steel bracket', qty: 1, price: '1.00' });
+  assert.deepEqual(validate(state, 'issue', { client: 'Juniper Workshop', discount: '2.00', tax: '8.875' }), [{ field: 'discount', message: 'The discount must leave a positive quote total.' }]);
 });
